@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude生態系チェッカー — あなたの環境で何が組めるか</title>
+<meta property="og:title" content="Claude生態系チェッカー">
+<meta property="og:description" content="持っているツールとプランをチェックすると、今組める生態系レベルと、あといくら課金で何が増えるかが分かる。">
+<meta property="og:url" content="https://osakenpiro.github.io/ecosystem-checker/">
+<meta property="og:type" content="website">
+<style>
+  :root{
+    --ink:#1a1a1a; --sub:#6b6b6b; --line:#e4e2dd; --bg:#faf8f4;
+    --paper:#ffffff; --accent:#c0392b; --coral:#e8836b; --gold:#b8923f;
+    --ok:#3a7d5c; --mid:#b8923f; --low:#a05a4a;
+    --capital:#2a2a2a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:"Hiragino Mincho ProN","Shippori Mincho",serif;
+    background:var(--bg); color:var(--ink); line-height:1.75;
+    padding:0 0 80px;
+  }
+  .wrap{max-width:720px;margin:0 auto;padding:0 20px}
+  header{
+    padding:48px 20px 32px; text-align:center;
+    border-bottom:1px solid var(--line); margin-bottom:8px;
+  }
+  header .kicker{font-size:12px;letter-spacing:.3em;color:var(--gold);margin-bottom:14px}
+  header h1{font-size:27px;font-weight:700;letter-spacing:.02em;line-height:1.4}
+  header p{font-size:14px;color:var(--sub);margin-top:14px;font-family:sans-serif}
+  section{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:24px 22px;margin:18px 0}
+  .sec-title{font-size:16px;font-weight:700;margin-bottom:4px;display:flex;align-items:center;gap:8px}
+  .sec-note{font-size:12.5px;color:var(--sub);margin-bottom:18px;font-family:sans-serif}
+  .q{margin-bottom:20px}
+  .q:last-child{margin-bottom:0}
+  .q-label{font-size:14.5px;font-weight:600;margin-bottom:10px}
+  .opts{display:flex;flex-wrap:wrap;gap:8px}
+  .opt{
+    font-family:sans-serif;font-size:13px;padding:9px 15px;border:1.5px solid var(--line);
+    border-radius:999px;background:#fff;cursor:pointer;transition:.15s;color:var(--sub);user-select:none;
+  }
+  .opt:hover{border-color:var(--coral)}
+  .opt.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .result{display:none}
+  .result.show{display:block;animation:fade .4s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .gauge-wrap{text-align:center;padding:8px 0 4px}
+  .gauge-level{font-size:34px;font-weight:700;letter-spacing:.05em}
+  .gauge-level.lv-high{color:var(--ok)} .gauge-level.lv-mid{color:var(--mid)} .gauge-level.lv-low{color:var(--low)}
+  .gauge-bar{height:10px;border-radius:999px;background:var(--line);margin:14px 0 6px;overflow:hidden}
+  .gauge-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--coral),var(--accent));transition:width .8s cubic-bezier(.2,.8,.2,1)}
+  .gauge-pct{font-size:13px;color:var(--sub);font-family:sans-serif}
+  .layer-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .layer-row:last-child{border-bottom:none}
+  .layer-icon{font-size:18px;width:26px;text-align:center;flex-shrink:0}
+  .layer-name{flex:1}
+  .layer-name b{font-weight:600}
+  .layer-name span{font-size:11.5px;color:var(--sub);font-family:sans-serif;display:block}
+  .badge{font-size:11px;font-family:sans-serif;padding:3px 10px;border-radius:999px;font-weight:600;flex-shrink:0}
+  .badge.yes{background:#e8f3ec;color:var(--ok)} .badge.no{background:#f5eae7;color:var(--low)}
+  .upsell{background:#fbf6ee;border:1px solid #ecdcc0;border-radius:12px;padding:16px 18px;margin-top:14px}
+  .upsell h4{font-size:14px;color:var(--gold);margin-bottom:10px;font-family:sans-serif}
+  .upsell-item{font-size:13.5px;font-family:sans-serif;padding:7px 0;border-bottom:1px dashed #ecdcc0;display:flex;justify-content:space-between;gap:10px}
+  .upsell-item:last-child{border-bottom:none}
+  .upsell-item .price{color:var(--accent);font-weight:700;white-space:nowrap}
+  .upsell-item .gain{flex:1}
+  .none-msg{font-size:13.5px;font-family:sans-serif;color:var(--ok);padding:6px 0}
+  .reco{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+  .reco-card{flex:1;min-width:140px;border:1px solid var(--line);border-radius:10px;padding:13px 14px;font-family:sans-serif}
+  .reco-card .role{font-size:11px;color:var(--gold);font-weight:600;margin-bottom:5px}
+  .reco-card .ver{font-size:15px;font-weight:700;margin-bottom:4px}
+  .reco-card .desc{font-size:12px;color:var(--sub);line-height:1.6}
+  .cta{text-align:center;margin-top:8px}
+  .btn{font-family:sans-serif;font-size:14px;font-weight:600;padding:13px 28px;border:none;border-radius:999px;background:var(--ink);color:#fff;cursor:pointer;transition:.15s}
+  .btn:hover{background:var(--accent)}
+  .btn.ghost{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+  .share{display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+  footer{text-align:center;font-size:11.5px;color:var(--sub);font-family:sans-serif;margin-top:32px;line-height:1.8}
+  footer a{color:var(--gold);text-decoration:none}
+  .disclaimer{font-size:11px;color:var(--sub);font-family:sans-serif;margin-top:18px;line-height:1.6;padding:0 4px}
+</style>
+</head>
+<body>
+<header>
+  <div class="kicker">VISIONIUM</div>
+  <h1>Claude生態系チェッカー</h1>
+  <p>持っているツールとプランをチェックすると、いま組める生態系レベルと、<br>あといくらの課金で何が増えるかが分かる。</p>
+</header>
+
+<div class="wrap">
+  <section>
+    <div class="sec-title">🧩 持っているものをチェック</div>
+    <div class="sec-note">あてはまるものをタップ。複数選択OK。選んだ瞬間に下へ結果が出ます。</div>
+
+    <div class="q" data-q="claude">
+      <div class="q-label">Claudeのプランは？</div>
+      <div class="opts" data-single>
+        <div class="opt" data-v="free">無料</div>
+        <div class="opt" data-v="pro">Pro</div>
+        <div class="opt" data-v="max">Max</div>
+      </div>
+    </div>
+
+    <div class="q" data-q="chatgpt">
+      <div class="q-label">ChatGPTは？</div>
+      <div class="opts" data-single>
+        <div class="opt" data-v="none">使ってない</div>
+        <div class="opt" data-v="free">無料</div>
+        <div class="opt" data-v="plus">Plus（課金）</div>
+      </div>
+    </div>
+
+    <div class="q" data-q="notion">
+      <div class="q-label">Notionは使える？（脳・SoTになる）</div>
+      <div class="opts" data-single>
+        <div class="opt" data-v="no">なし</div>
+        <div class="opt" data-v="yes">あり</div>
+      </div>
+    </div>
+
+    <div class="q" data-q="git">
+      <div class="q-label">Git環境（中継路）は？</div>
+      <div class="opts" data-single>
+        <div class="opt" data-v="none">なし</div>
+        <div class="opt" data-v="one">1台で使ってる</div>
+        <div class="opt" data-v="multi">複数環境で同期</div>
+      </div>
+    </div>
+
+    <div class="q" data-q="local">
+      <div class="q-label">ローカルPC（家で重い処理を回せる）は？</div>
+      <div class="opts" data-single>
+        <div class="opt" data-v="no">スマホ/ブラウザ中心</div>
+        <div class="opt" data-v="yes">PCあり</div>
+      </div>
+    </div>
+
+    <div class="q" data-q="notify">
+      <div class="q-label">通知の口（Discord / カレンダー）は？</div>
+      <div class="opts" data-single>
+        <div class="opt" data-v="no">なし</div>
+        <div class="opt" data-v="yes">あり</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="result" id="result">
+    <div class="sec-title">📊 あなたの生態系</div>
+    <div class="sec-note">いま組める到達度と、各層がそろっているか。</div>
+
+    <div class="gauge-wrap">
+      <div class="gauge-level" id="lvl">—</div>
+      <div class="gauge-bar"><div class="gauge-fill" id="fill" style="width:0%"></div></div>
+      <div class="gauge-pct" id="pct">0%</div>
+    </div>
+
+    <div id="layers" style="margin-top:18px"></div>
+
+    <div class="upsell" id="upsell">
+      <h4>＋あと少しの課金で増える機能</h4>
+      <div id="upsell-list"></div>
+    </div>
+
+    <div style="margin-top:22px">
+      <div class="sec-title" style="font-size:14px">🔮 あなたに合うバージョン</div>
+      <div class="sec-note">用途別のおすすめ。高=フル自走 / 中=半自動 / 低=最小構成。</div>
+      <div class="reco" id="reco"></div>
+    </div>
+
+    <div class="share">
+      <button class="btn ghost" onclick="resetAll()">やり直す</button>
+      <button class="btn" onclick="shareResult()">結果をシェア</button>
+    </div>
+  </section>
+
+  <div class="disclaimer">
+    ※ 判定は目安です。プラン名・価格・機能は各サービスの提供状況により変わります。最新の料金は各公式でご確認ください。データはこの端末内（localStorage）にのみ保存され、外部送信されません。
+  </div>
+
+  <footer>
+    Claude生態系チェッカー V0 ／ <a href="https://osakenpiro.github.io/">僕の惑星</a><br>
+    #全人類UX改善計画 ・ osakenpiro / Visionium
+  </footer>
+</div>
+
+<script>
+const STORAGE_KEY = 'ecosystem-checker-v0';
+const state = { claude:null, chatgpt:null, notion:null, git:null, local:null, notify:null };
+
+// 選択ハンドリング（単一選択）
+document.querySelectorAll('.q[data-q]').forEach(q=>{
+  const key = q.dataset.q;
+  q.querySelectorAll('.opt').forEach(opt=>{
+    opt.addEventListener('click',()=>{
+      q.querySelectorAll('.opt').forEach(o=>o.classList.remove('on'));
+      opt.classList.add('on');
+      state[key] = opt.dataset.v;
+      save(); render();
+    });
+  });
+});
+
+function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+function load(){
+  try{
+    const d = JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}');
+    Object.keys(state).forEach(k=>{
+      if(d[k]){ state[k]=d[k];
+        const q=document.querySelector(`.q[data-q="${k}"]`);
+        const opt=q&&q.querySelector(`.opt[data-v="${d[k]}"]`);
+        if(opt)opt.classList.add('on');
+      }
+    });
+  }catch(e){}
+}
+
+// 生態系5層の判定ロジック
+function evaluate(){
+  const s = state;
+  // 各層: そろっているか
+  const layers = {
+    brain:  { icon:'🧠', name:'脳 / SoT', sub:'真値の置き場（Notion）', ok: s.notion==='yes' },
+    kitchen:{ icon:'🍳', name:'調理場',   sub:'手元で捏ねる（Obsidian等）', ok: s.local==='yes' || s.git!=='none' },
+    relay:  { icon:'🔗', name:'中継',     sub:'環境間の運搬（Git）', ok: s.git==='one' || s.git==='multi' },
+    factory:{ icon:'🛠️', name:'製造ライン', sub:'実際に作る（Claudeスキル）', ok: s.claude==='pro' || s.claude==='max' },
+    notify: { icon:'🔔', name:'通知',     sub:'外に知らせる（Discord/カレンダー）', ok: s.notify==='yes' },
+  };
+  const okCount = Object.values(layers).filter(l=>l.ok).length;
+  // ボーナス: 複数環境同期 / ChatGPT Plus(画像・Codex量産) / Max(重い自走)
+  let bonus = 0;
+  if(s.git==='multi') bonus += 1;
+  if(s.chatgpt==='plus') bonus += 1;
+  if(s.claude==='max') bonus += 1;
+  const raw = okCount*2 + bonus; // max = 5*2+3 = 13
+  const pct = Math.round(Math.min(raw/13,1)*100);
+  let level='低', cls='lv-low';
+  if(pct>=70){ level='高'; cls='lv-high'; }
+  else if(pct>=40){ level='中'; cls='lv-mid'; }
+  return { layers, pct, level, cls, s };
+}
+
+// 追加課金で増える機能の判定
+function upsells(s){
+  const list = [];
+  if(s.claude==='free'){
+    list.push({price:'+ Pro 課金', gain:'製造ライン（スキル/長文/コード生成）が解放。生態系の心臓部が動く'});
+  } else if(s.claude==='pro'){
+    list.push({price:'+ Max 課金', gain:'重い自走・長時間タスク・利用枠拡大。フル自走運用に到達'});
+  }
+  if(s.notion==='no'){
+    list.push({price:'Notion 無料でOK', gain:'脳/SoTが手に入る。1情報1SoTで散らからない土台'});
+  }
+  if(s.git==='none'){
+    list.push({price:'Git 無料でOK', gain:'中継路が開通。複数環境で同じ資産を扱える'});
+  } else if(s.git==='one'){
+    list.push({price:'環境追加（無料）', gain:'複数同期で「家・職場・スマホ」が1つの生態系に'});
+  }
+  if(s.chatgpt!=='plus'){
+    list.push({price:'+ ChatGPT Plus', gain:'画像生成の量産レーン（Codex/gpt-image）が追加。発信素材が自動化'});
+  }
+  if(s.notify==='no'){
+    list.push({price:'Discord 無料でOK', gain:'通知の口が開く。定期投稿・リマインドを受け取れる'});
+  }
+  if(s.local==='no'){
+    list.push({price:'PC（手持ちでOK）', gain:'ローカル製造（デプロイ/重い処理/自動化）が回せる'});
+  }
+  return list;
+}
+
+// 用途別おすすめバージョン
+function recommend(pct){
+  const tier = pct>=70 ? '高' : pct>=40 ? '中' : '低';
+  const table = {
+    '低': {
+      novel:'Notion + 執筆補助。まず書く土台',
+      se:'Claude単体。コード相談から',
+      gen:'テンプレ最小。1つの脳を持つ'
+    },
+    '中': {
+      novel:'+ Git中継 + 辞典スキル。資料と原稿が往復する',
+      se:'+ Git + レビュー連携。直しが速くなる',
+      gen:'標準運用。rehem/hem で日々回る'
+    },
+    '高': {
+      novel:'+ 画像量産 + 通知。連載が自走する',
+      se:'+ Codexリレー + マルチ環境。0→90点ワークフロー',
+      gen:'フルオーケストレーション。衝突回避まで完備'
+    }
+  };
+  return { tier, ...table[tier] };
+}
+
+function render(){
+  // 最低限 Claudeプランが選ばれたら結果表示
+  const answered = Object.values(state).filter(v=>v!==null).length;
+  const res = document.getElementById('result');
+  if(answered < 2){ res.classList.remove('show'); return; }
+  res.classList.add('show');
+
+  const ev = evaluate();
+  const lvl = document.getElementById('lvl');
+  lvl.textContent = 'Lv. ' + ev.level;
+  lvl.className = 'gauge-level ' + ev.cls;
+  document.getElementById('fill').style.width = ev.pct + '%';
+  document.getElementById('pct').textContent = '到達度 ' + ev.pct + '%';
+
+  // layers
+  const lc = document.getElementById('layers');
+  lc.innerHTML = Object.values(ev.layers).map(l=>`
+    <div class="layer-row">
+      <div class="layer-icon">${l.icon}</div>
+      <div class="layer-name"><b>${l.name}</b><span>${l.sub}</span></div>
+      <div class="badge ${l.ok?'yes':'no'}">${l.ok?'そろってる':'未'}</div>
+    </div>`).join('');
+
+  // upsell
+  const ups = upsells(ev.s);
+  const ul = document.getElementById('upsell-list');
+  if(ups.length===0){
+    ul.innerHTML = '<div class="none-msg">✓ 主要な層はそろっています。あとは運用テンプレで磨くだけ。</div>';
+  } else {
+    ul.innerHTML = ups.map(u=>`
+      <div class="upsell-item"><span class="gain">${u.gain}</span><span class="price">${u.price}</span></div>`).join('');
+  }
+
+  // reco
+  const r = recommend(ev.pct);
+  document.getElementById('reco').innerHTML = `
+    <div class="reco-card"><div class="role">小説家向け</div><div class="ver">${r.tier}</div><div class="desc">${r.novel}</div></div>
+    <div class="reco-card"><div class="role">SE向け</div><div class="ver">${r.tier}</div><div class="desc">${r.se}</div></div>
+    <div class="reco-card"><div class="role">汎用向け</div><div class="ver">${r.tier}</div><div class="desc">${r.gen}</div></div>`;
+}
+
+function resetAll(){
+  Object.keys(state).forEach(k=>state[k]=null);
+  document.querySelectorAll('.opt').forEach(o=>o.classList.remove('on'));
+  localStorage.removeItem(STORAGE_KEY);
+  document.getElementById('result').classList.remove('show');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function shareResult(){
+  const ev = evaluate();
+  const text = `Claude生態系チェッカーで診断したら、いまの到達度は ${ev.pct}%（Lv.${ev.level}）でした。\n#全人類UX改善計画`;
+  const url = location.href;
+  if(navigator.share){
+    navigator.share({title:'Claude生態系チェッカー', text, url}).catch(()=>{});
+  } else {
+    const x = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
+    window.open(x,'_blank');
+  }
+}
+
+load(); render();
+</script>
+</body>
+</html>
