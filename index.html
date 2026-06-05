@@ -174,12 +174,118 @@
     </div>
   </section>
 
+  <section id="akin-sec">
+    <div class="sec-title">🧞 5問アキネイター — おすすめパッケージ判定</div>
+    <div class="sec-note">VR Akinator流。5問に答えると、あなたに合うパッケージ版（小説家/SE/汎用 × 高中低）をFloat確度つきで推薦します。</div>
+
+    <div id="akin-progress" style="display:flex;gap:6px;margin-bottom:16px"></div>
+    <div id="akin-q"></div>
+
+    <div class="result" id="akin-result" style="border:none;padding:0;margin:0">
+      <div class="gauge-wrap">
+        <div class="gauge-level" id="akin-verdict" style="font-size:24px">—</div>
+        <div class="gauge-pct" id="akin-conf"></div>
+      </div>
+      <div id="akin-bars" style="margin-top:14px"></div>
+      <div class="upsell" id="akin-desc" style="margin-top:16px"></div>
+      <div class="share">
+        <button class="btn ghost" onclick="akinReset()">もう一回</button>
+        <button class="btn" onclick="akinShare()">結果をシェア</button>
+      </div>
+      <div class="sec-note" style="margin-top:14px;text-align:center">📦 パッケージは準備中 — 続報は <a href="https://osakenpiro.github.io/" style="color:var(--gold)">僕の惑星</a> で。</div>
+    </div>
+  </section>
+
+<script>
+(function(){
+const AKIN_KEY = 'ecosystem-checker-akinator-v0';
+// 5問: 各選択肢が persona(n/s/g) と tier(t) にFloat加点
+const QS = [
+  {q:'Q1. Claudeに一番任せたいことは？', opts:[
+    {label:'物語と文章', d:{n:.35}}, {label:'コードとツール作り', d:{s:.35}}, {label:'予定とメモの整理', d:{g:.35}}]},
+  {q:'Q2. 成果物の出口はどこ？', opts:[
+    {label:'投稿サイト・本', d:{n:.30}}, {label:'GitHub・デプロイ先', d:{s:.30}}, {label:'自分のNotion・暮らし', d:{g:.30}}]},
+  {q:'Q3. 自動化はどこまで欲しい？', opts:[
+    {label:'寝てる間も自走してほしい', d:{t:.40}}, {label:'半自動で十分', d:{t:.20}}, {label:'手で回すのが好き', d:{t:0}}]},
+  {q:'Q4. 使う環境はいくつ？', opts:[
+    {label:'1台だけ', d:{t:0}}, {label:'家＋外の2環境', d:{t:.20}}, {label:'3つ以上を同期したい', d:{t:.40}}]},
+  {q:'Q5. 画像・ビジュアルは？', opts:[
+    {label:'表紙や挿絵を量産したい', d:{n:.20,t:.20}}, {label:'UIや資料に使う', d:{s:.20,t:.10}}, {label:'たまにでいい', d:{g:.15}}]}
+];
+const PERSONA = {n:'小説家版', s:'SE版', g:'汎用版'};
+const DESCS = {
+  n:{'高':'執筆SoT＋辞典スキル＋画像量産＋投稿半自動。連載が自走する構成','中':'執筆SoT＋Git中継＋辞典スキル。資料と原稿が往復する構成','低':'Notion＋執筆補助テンプレ。まず書く土台だけの最小構成'},
+  s:{'高':'マルチ環境同期＋Codexリレー＋通知配管。0→90点ワークフロー一式','中':'Git往復＋レビュー連携テンプレ。直しが速くなる構成','低':'Claude単体運用テンプレ。コード相談の型から'},
+  g:{'高':'フルオーケストレーション。観測・通知・衝突回避まで完備','中':'rehem/hem標準運用一式。日々が回る構成','低':'1つの脳（SoT）を持つ最小テンプレ'}
+};
+let answers = [];
+function akinScore(){
+  const sc={n:0,s:0,g:0,t:0};
+  answers.forEach((ai,qi)=>{ if(ai==null)return; const d=QS[qi].opts[ai].d;
+    for(const k in d) sc[k]+=d[k]; });
+  return sc;
+}
+function akinRender(){
+  const prog=document.getElementById('akin-progress');
+  prog.innerHTML=QS.map((_,i)=>`<div style="flex:1;height:4px;border-radius:99px;background:${i<answers.length?'var(--coral)':'var(--line)'}"></div>`).join('');
+  const qbox=document.getElementById('akin-q');
+  const res=document.getElementById('akin-result');
+  if(answers.length>=QS.length){ qbox.innerHTML=''; akinResult(); res.classList.add('show'); return; }
+  res.classList.remove('show');
+  const qi=answers.length, Q=QS[qi];
+  qbox.innerHTML=`<div class="q"><div class="q-label">${Q.q}</div><div class="opts">`+
+    Q.opts.map((o,oi)=>`<div class="opt" data-oi="${oi}">${o.label}</div>`).join('')+`</div></div>`+
+    (qi>0?`<div style="margin-top:6px"><button class="btn ghost" style="font-size:12px;padding:7px 16px" id="akin-back">← 1問戻る</button></div>`:'');
+  qbox.querySelectorAll('.opt').forEach(o=>o.addEventListener('click',()=>{
+    answers.push(+o.dataset.oi);
+    localStorage.setItem(AKIN_KEY, JSON.stringify(answers));
+    akinRender();
+  }));
+  const back=document.getElementById('akin-back');
+  if(back) back.addEventListener('click',()=>{ answers.pop(); localStorage.setItem(AKIN_KEY, JSON.stringify(answers)); akinRender(); });
+}
+function akinResult(){
+  const sc=akinScore();
+  const sum=sc.n+sc.s+sc.g || 1;
+  const f={n:sc.n/sum, s:sc.s/sum, g:sc.g/sum};
+  const top=Object.keys(f).reduce((a,b)=>f[a]>=f[b]?a:b);
+  const tier=sc.t>=0.7?'高':sc.t>=0.35?'中':'低';
+  const cls=tier==='高'?'lv-high':tier==='中'?'lv-mid':'lv-low';
+  const v=document.getElementById('akin-verdict');
+  v.textContent=`推薦: ${PERSONA[top]}・${tier}`;
+  v.className='gauge-level '+cls;
+  document.getElementById('akin-conf').textContent=`確度 Float ${f[top].toFixed(2)} ／ 自動化欲 ${Math.min(sc.t,1).toFixed(2)}`;
+  document.getElementById('akin-bars').innerHTML=['n','s','g'].map(k=>`
+    <div class="layer-row" style="gap:10px">
+      <div class="layer-name" style="flex:0 0 72px"><b style="font-size:13px">${PERSONA[k]}</b></div>
+      <div class="gauge-bar" style="flex:1;height:8px;margin:0"><div class="gauge-fill" style="width:${Math.round(f[k]*100)}%"></div></div>
+      <div class="gauge-pct" style="flex:0 0 44px;text-align:right">${f[k].toFixed(2)}</div>
+    </div>`).join('');
+  document.getElementById('akin-desc').innerHTML=`<h4>📦 ${PERSONA[top]}・${tier} の中身</h4><div style="font-size:13.5px;font-family:sans-serif;line-height:1.7">${DESCS[top][tier]}</div>`;
+}
+window.akinReset=function(){ answers=[]; localStorage.removeItem(AKIN_KEY); akinRender(); };
+window.akinShare=function(){
+  const sc=akinScore(); const sum=sc.n+sc.s+sc.g||1;
+  const f={n:sc.n/sum,s:sc.s/sum,g:sc.g/sum};
+  const top=Object.keys(f).reduce((a,b)=>f[a]>=f[b]?a:b);
+  const tier=sc.t>=0.7?'高':sc.t>=0.35?'中':'低';
+  const text=`5問アキネイターの推薦は「${PERSONA[top]}・${tier}」（確度 Float ${f[top].toFixed(2)}）でした。\n#全人類UX改善計画`;
+  const url=location.href;
+  if(navigator.share){ navigator.share({title:'Claude生態系チェッカー',text,url}).catch(()=>{}); }
+  else{ window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`,'_blank'); }
+};
+try{ const d=JSON.parse(localStorage.getItem(AKIN_KEY)||'[]'); if(Array.isArray(d)&&d.length<=QS.length) answers=d.filter(x=>Number.isInteger(x)); }catch(e){}
+akinRender();
+})();
+</script>
+
+
   <div class="disclaimer">
     ※ 判定は目安です。プラン名・価格・機能は各サービスの提供状況により変わります。最新の料金は各公式でご確認ください。データはこの端末内（localStorage）にのみ保存され、外部送信されません。
   </div>
 
   <footer>
-    Claude生態系チェッカー V0 ／ <a href="https://osakenpiro.github.io/">僕の惑星</a><br>
+    Claude生態系チェッカー V0.1（5問アキネイター搭載） ／ <a href="https://osakenpiro.github.io/">僕の惑星</a><br>
     #全人類UX改善計画 ・ osakenpiro / Visionium
   </footer>
 </div>
